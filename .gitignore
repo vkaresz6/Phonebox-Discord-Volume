@@ -1,0 +1,5 @@
+# your Discord login (created after "Authorize"); never commit it
+discord-volume-token.json
+*.log
+__pycache__/
+*.pyc

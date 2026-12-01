@@ -1,0 +1,70 @@
+<style>
+*{box-sizing:border-box}
+body{display:flex;flex-direction:column;padding:10px;gap:6px;font-size:14px;background:#111418}
+#head{display:flex;align-items:center;gap:8px;flex-shrink:0;padding:0 2px 6px;border-bottom:1px solid #222831}
+#head svg{flex-shrink:0}
+#ch{margin:0;font-size:14px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#n{margin-left:auto;font-size:12px;color:#6b7280;flex-shrink:0}
+#list{flex:1;overflow-y:auto}
+.row{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid #1b2027}
+.av{width:34px;height:34px;border-radius:50%;background:#5865f2;color:#fff;font-weight:700;display:flex;
+  align-items:center;justify-content:center;flex-shrink:0}
+.muted .av{background:#4b5563}
+.mid{flex:1;min-width:0}
+.name{color:#f3f4f6;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:6px;border-radius:3px;background:#1f2530;margin-top:6px;position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#5865f2;border-radius:3px}
+.bar b{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#ffffff44}
+.muted .bar i{background:#4b5563}
+.pct{font-size:12px;color:#9aa4b2;margin-top:3px}
+.muted .pct{color:#f87171}
+.btns{display:flex;gap:6px;flex-shrink:0}
+button{width:42px;height:42px;border:0;border-radius:10px;background:#2a313b;color:#fff;font:600 18px system-ui;
+  display:flex;align-items:center;justify-content:center}
+button:active{filter:brightness(1.5)}
+button.on{background:#b91c1c}
+.empty{color:#6b7280;text-align:center;padding:28px 10px;font-size:13px;line-height:1.5}
+</style>
+<div id="head">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="#5865f2"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.5 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.9 19.9 0 0 0 6 3l1.3-2.1c-.7-.3-1.4-.6-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.1-.8-9.6-3.6-13.6zM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>
+  <h1 id="ch">Discord</h1><span id="n"></span>
+</div>
+<div id="list"><div class="empty">Waiting for the PC…</div></div>
+<script>
+(function(){
+var L=document.getElementById('list'),CH=document.getElementById('ch'),N=document.getElementById('n'),last='',cur=null;
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+var MSG={
+  'starting':'Connecting to Discord…',
+  'authorize':'Approve the request in the Discord app on your PC (one time: “Authorize”).',
+  'idle':'You are not in a voice channel.',
+  'no-discord':'Discord is not running on the PC.',
+  'error':'Could not connect to Discord.'};
+function render(d){
+  cur=d;
+  if(d.status!=='ok'){CH.textContent='Discord';N.textContent='';
+    L.innerHTML='<div class="empty">'+esc(MSG[d.status]||d.status)+(d.status==='error'&&d.error?'<br><small>'+esc(d.error)+'</small>':'')+'</div>';return}
+  CH.textContent=d.channel||'Voice';
+  var m=d.members||[];N.textContent=m.length?m.length+' others':'';
+  if(!m.length){L.innerHTML='<div class="empty">Nobody else is in the channel.</div>';return}
+  L.innerHTML=m.map(function(p){
+    var w=Math.min(100,(p.volume||0)/2);
+    return '<div class="row'+(p.muted?' muted':'')+'"><div class="av">'+esc((p.name||'?').charAt(0).toUpperCase())+'</div>'+
+      '<div class="mid"><div class="name">'+esc(p.name)+'</div><div class="bar"><b></b><i style="width:'+w+'%"></i></div>'+
+      '<div class="pct">'+(p.muted?'muted for you':p.volume+'%')+'</div></div>'+
+      '<div class="btns">'+(p.slot<8?
+        '<button data-s="'+p.slot+'" data-o="down">−</button><button data-s="'+p.slot+'" data-o="up">+</button>'+
+        '<button data-s="'+p.slot+'" data-o="mute" class="'+(p.muted?'on':'')+'">'+(p.muted?'🔈':'🔇')+'</button>':'')+
+      '</div></div>'}).join('');
+  Array.prototype.forEach.call(L.querySelectorAll('button'),function(b){b.onclick=function(){
+    var s=+b.getAttribute('data-s'),o=b.getAttribute('data-o');
+    phonebox.run('dvol-'+s+'-'+o);
+    // show the change at once; the PC's next update confirms it
+    var p=cur.members[s];if(!p)return;
+    if(o==='mute')p.muted=!p.muted;else p.volume=Math.max(0,Math.min(200,p.volume+(o==='up'?10:-10)));
+    render(cur)}});
+}
+phonebox.on('push',function(items){var v=items&&items['discord-volume'];if(!v||!v.data)return;
+  var k=JSON.stringify(v.data.members)+v.data.status+v.data.channel;if(k===last)return;last=k;render(v.data)});
+})();
+</script>
